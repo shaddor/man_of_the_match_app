@@ -1,0 +1,5 @@
+{
+  "name": "Man of the Match",
+  "description": "A voting app to elect the Man of the Match for a sports team. Includes admin dashboard and QR code guest voting.",
+  "requestFramePermissions": []
+}
