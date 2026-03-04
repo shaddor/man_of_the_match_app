@@ -1,17 +1,20 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { User, MessageSquare, Trophy, CheckCircle2 } from 'lucide-react';
+import { User, MessageSquare, Trophy, CheckCircle2, Frown } from 'lucide-react';
+import { formatDate } from '../utils/date';
 
 export default function VotePage() {
   const { matchId } = useParams();
   const [match, setMatch] = useState<any>(null);
   const [players, setPlayers] = useState<any[]>([]);
   const [voterName, setVoterName] = useState('');
-  const [selectedPlayer, setSelectedPlayer] = useState<number | null>(null);
-  const [note, setNote] = useState('');
+  const [selectedMotmPlayer, setSelectedMotmPlayer] = useState<number | null>(null);
+  const [selectedDotdPlayer, setSelectedDotdPlayer] = useState<number | null>(null);
+  const [motmNote, setMotmNote] = useState('');
+  const [dotdNote, setDotdNote] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -21,7 +24,7 @@ export default function VotePage() {
       try {
         const [matchRes, playersRes] = await Promise.all([
           fetch(`/api/matches/${matchId}`),
-          fetch('/api/players')
+          fetch(`/api/matches/${matchId}/players/active`)
         ]);
         
         if (!matchRes.ok) throw new Error('Match not found');
@@ -40,24 +43,46 @@ export default function VotePage() {
 
   const handleVote = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!voterName.trim() || !selectedPlayer) {
-      setError('Please enter your name and select a player.');
+    if (!voterName.trim() || !selectedMotmPlayer || !selectedDotdPlayer) {
+      setError('Please enter your name and select a player for both categories.');
+      return;
+    }
+
+    if (selectedMotmPlayer === selectedDotdPlayer) {
+      setError('You cannot vote for the same player for both Man of the Match and Dick of the Day.');
       return;
     }
 
     try {
-      const res = await fetch(`/api/matches/${matchId}/vote`, {
+      // Submit MOTM vote
+      const motmRes = await fetch(`/api/matches/${matchId}/vote`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          player_id: selectedPlayer,
+          player_id: selectedMotmPlayer,
           voter_name: voterName,
-          note: note
+          note: motmNote,
+          vote_type: 'motm'
         })
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to submit vote');
+      const motmData = await motmRes.json();
+      if (!motmRes.ok) throw new Error(motmData.message || 'Failed to submit MOTM vote');
+
+      // Submit DOTD vote
+      const dotdRes = await fetch(`/api/matches/${matchId}/vote`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          player_id: selectedDotdPlayer,
+          voter_name: voterName,
+          note: dotdNote,
+          vote_type: 'dotd'
+        })
+      });
+
+      const dotdData = await dotdRes.json();
+      if (!dotdRes.ok) throw new Error(dotdData.message || 'Failed to submit DOTD vote');
       
       setSuccess(true);
     } catch (err: any) {
@@ -106,16 +131,16 @@ export default function VotePage() {
       <div className="w-full max-w-md mb-8 text-center">
         <Trophy className="w-12 h-12 text-yellow-500 mx-auto mb-4" />
         <h1 className="text-3xl font-bold text-slate-900">{match.title}</h1>
-        <p className="text-slate-500 mt-2">{match.date}</p>
+        <p className="text-slate-500 mt-2">{formatDate(match.date)}</p>
       </div>
 
-      <Card className="w-full max-w-md">
+      <Card className="w-full max-w-2xl">
         <CardHeader>
           <CardTitle>Cast Your Vote</CardTitle>
-          <CardDescription>Select the Man of the Match and leave an optional note.</CardDescription>
+          <CardDescription>Select the Man of the Match and Dick of the Day.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleVote} className="space-y-6">
+          <form onSubmit={handleVote} className="space-y-8">
             <div className="space-y-2">
               <label className="text-sm font-medium flex items-center">
                 <User className="w-4 h-4 mr-2 text-slate-500" />
@@ -129,44 +154,88 @@ export default function VotePage() {
               />
             </div>
 
-            <div className="space-y-3">
-              <label className="text-sm font-medium">Select Player <span className="text-red-500 ml-1">*</span></label>
-              <div className="grid grid-cols-1 gap-2 max-h-64 overflow-y-auto p-1">
-                {players.map(player => (
-                  <button
-                    key={player.id}
-                    type="button"
-                    onClick={() => setSelectedPlayer(player.id)}
-                    className={`flex items-center justify-between p-4 rounded-xl border transition-all ${
-                      selectedPlayer === player.id 
-                        ? 'border-slate-900 bg-slate-900 text-white shadow-md' 
-                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 text-slate-900'
-                    }`}
-                  >
-                    <span className="font-medium">{player.name}</span>
-                    {selectedPlayer === player.id && <CheckCircle2 className="w-5 h-5 text-white" />}
-                  </button>
-                ))}
+            <div className="grid md:grid-cols-2 gap-8">
+              {/* MOTM Section */}
+              <div className="space-y-4 bg-yellow-50/50 p-4 rounded-xl border border-yellow-100">
+                <h3 className="font-semibold text-yellow-800 flex items-center">
+                  <Trophy className="w-4 h-4 mr-2" /> Man of the Match <span className="text-red-500 ml-1">*</span>
+                </h3>
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 gap-2 max-h-64 overflow-y-auto p-1">
+                    {players.map(player => (
+                      <button
+                        key={player.id}
+                        type="button"
+                        onClick={() => setSelectedMotmPlayer(player.id)}
+                        className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
+                          selectedMotmPlayer === player.id 
+                            ? 'border-yellow-500 bg-yellow-500 text-white shadow-sm' 
+                            : 'border-slate-200 bg-white hover:border-yellow-200 hover:bg-yellow-50 text-slate-900'
+                        }`}
+                      >
+                        <span className="font-medium text-sm">{player.name}</span>
+                        {selectedMotmPlayer === player.id && <CheckCircle2 className="w-4 h-4 text-white" />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-medium flex items-center text-slate-600">
+                    <MessageSquare className="w-3 h-3 mr-1" /> Note (Optional)
+                  </label>
+                  <textarea 
+                    className="flex min-h-[60px] w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2"
+                    placeholder="Great performance today!"
+                    value={motmNote}
+                    onChange={(e) => setMotmNote(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* DOTD Section */}
+              <div className="space-y-4 bg-red-50/50 p-4 rounded-xl border border-red-100">
+                <h3 className="font-semibold text-red-800 flex items-center">
+                  <Frown className="w-4 h-4 mr-2" /> Dick of the Day <span className="text-red-500 ml-1">*</span>
+                </h3>
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 gap-2 max-h-64 overflow-y-auto p-1">
+                    {players.map(player => (
+                      <button
+                        key={player.id}
+                        type="button"
+                        onClick={() => setSelectedDotdPlayer(player.id)}
+                        className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
+                          selectedDotdPlayer === player.id 
+                            ? 'border-red-500 bg-red-500 text-white shadow-sm' 
+                            : 'border-slate-200 bg-white hover:border-red-200 hover:bg-red-50 text-slate-900'
+                        }`}
+                      >
+                        <span className="font-medium text-sm">{player.name}</span>
+                        {selectedDotdPlayer === player.id && <CheckCircle2 className="w-4 h-4 text-white" />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-medium flex items-center text-slate-600">
+                    <MessageSquare className="w-3 h-3 mr-1" /> Note (Optional)
+                  </label>
+                  <textarea 
+                    className="flex min-h-[60px] w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2"
+                    placeholder="What went wrong?"
+                    value={dotdNote}
+                    onChange={(e) => setDotdNote(e.target.value)}
+                  />
+                </div>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium flex items-center">
-                <MessageSquare className="w-4 h-4 mr-2 text-slate-500" />
-                Note (Optional)
-              </label>
-              <textarea 
-                className="flex min-h-[80px] w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                placeholder="Great performance today!"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </div>
-
-            {error && <p className="text-sm text-red-500">{error}</p>}
+            {error && <p className="text-sm text-red-500 text-center">{error}</p>}
             
-            <Button type="submit" className="w-full h-12 text-lg" disabled={!selectedPlayer || !voterName.trim()}>
-              Submit Vote
+            <Button type="submit" className="w-full h-12 text-lg" disabled={!selectedMotmPlayer || !selectedDotdPlayer || !voterName.trim()}>
+              Submit Votes
             </Button>
           </form>
         </CardContent>

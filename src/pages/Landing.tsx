@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -9,14 +9,17 @@ export default function Landing() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [isRegistering, setIsRegistering] = useState(false);
   const navigate = useNavigate();
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     
+    const endpoint = isRegistering ? '/api/auth/register' : '/api/auth/login';
+    
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
@@ -27,7 +30,7 @@ export default function Landing() {
         localStorage.setItem('adminUser', JSON.stringify(data.user));
         navigate('/admin');
       } else {
-        setError(data.message || 'Login failed');
+        setError(data.message || 'Authentication failed');
       }
     } catch (err) {
       setError('An error occurred');
@@ -44,11 +47,11 @@ export default function Landing() {
 
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>Admin Login</CardTitle>
-          <CardDescription>Sign in to manage matches and players</CardDescription>
+          <CardTitle>{isRegistering ? 'Create Account' : 'Admin Login'}</CardTitle>
+          <CardDescription>{isRegistering ? 'Create a new team' : 'Sign in to manage matches and players'}</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleLogin} className="space-y-4">
+          <form onSubmit={handleAuth} className="space-y-4">
             <div className="space-y-2">
               <label className="text-sm font-medium">Email</label>
               <Input 
@@ -69,7 +72,17 @@ export default function Landing() {
               />
             </div>
             {error && <p className="text-sm text-red-500">{error}</p>}
-            <Button type="submit" className="w-full">Sign In</Button>
+            <Button type="submit" className="w-full">{isRegistering ? 'Create Account' : 'Sign In'}</Button>
+            
+            <div className="text-center mt-4">
+              <button 
+                type="button" 
+                onClick={() => setIsRegistering(!isRegistering)}
+                className="text-sm text-slate-500 hover:text-slate-900"
+              >
+                {isRegistering ? 'Already have an account? Sign in' : "Don't have an account? Create one"}
+              </button>
+            </div>
           </form>
         </CardContent>
       </Card>

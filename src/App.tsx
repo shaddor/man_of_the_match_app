@@ -8,6 +8,7 @@ import Landing from './pages/Landing';
 import AdminDashboard from './pages/AdminDashboard';
 import MatchDetails from './pages/MatchDetails';
 import VotePage from './pages/VotePage';
+import PresentationMode from './pages/PresentationMode';
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/admin" element={<AdminDashboard />} />
         <Route path="/admin/matches/:id" element={<MatchDetails />} />
+        <Route path="/admin/matches/:id/presentation" element={<PresentationMode />} />
         <Route path="/vote/:matchId" element={<VotePage />} />
       </Routes>
     </Router>
